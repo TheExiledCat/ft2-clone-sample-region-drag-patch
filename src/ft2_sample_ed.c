@@ -43,6 +43,7 @@ static int32_t smpEd_OldSmpPosLine = -1;
 static int32_t smpEd_ViewSize, smpEd_ScrPos, smpCopySize, smpCopyBits;
 static int32_t old_Rx1, old_Rx2, old_ViewSize, old_SmpScrPos;
 static int32_t lastMouseX, lastMouseY, lastDrawX, lastDrawY, mouseXOffs, curSmpLoopStart, curSmpLoopLength;
+static int32_t markAnchorSmpPos;
 static double dScrPosScaled, dPos2ScrMul, dScr2SmpPosMul;
 static sample_t smpCopySample;
 static SDL_Thread *thread;
@@ -1267,23 +1268,10 @@ void writeSample(bool forceSmpRedraw)
 	updateSampleEditor();
 }
 
-static void setSampleRange(int32_t start, int32_t end)
+static void setSampleRange(int32_t smpPos)
 {
-	if (instr[editor.curInstr] == NULL)
-	{
-		smpEd_Rx1 = 0;
-		smpEd_Rx2 = 0;
-		return;
-	}
-
-	if (start < 0)
-		start = 0;
-
-	if (end < 0)
-		end = 0;
-
-	smpEd_Rx1 = scr2SmpPos(start);
-	smpEd_Rx2 = scr2SmpPos(end);
+	smpEd_Rx1 = MIN(smpPos, markAnchorSmpPos);
+	smpEd_Rx2 = MAX(smpPos, markAnchorSmpPos);
 }
 
 void updateSampleEditorSample(void)
@@ -3241,19 +3229,20 @@ void handleSampleDataMouseDown(bool mouseButtonHeld)
 			lastMouseX = mx;
 			ui.sampleDataOrLoopDrag = mx;
 
+			const int32_t mxSmpPos = scr2SmpPos(mx);
+
 			// non-FT2 feature: shift+mouseclick = extend sample data mark
-			if (keyb.leftShiftPressed && (smpEd_Rx1 != 0 && smpEd_Rx2 != 0))
+			if (keyb.leftShiftPressed && smpEd_Rx2 > smpEd_Rx1)
 			{
-				int32_t mxSmpPos = scr2SmpPos(mx), markSmpPosMid = (smpEd_Rx1 + smpEd_Rx2) / 2;
-				if (mxSmpPos < markSmpPosMid)
-					smpEd_Rx1 = mxSmpPos;
-				else if (mxSmpPos > markSmpPosMid)
-					smpEd_Rx2 = mxSmpPos;
+				const int32_t markSmpPosMid = smpEd_Rx1 + ((smpEd_Rx2 - smpEd_Rx1) / 2);
+				markAnchorSmpPos = (mxSmpPos <= markSmpPosMid) ? smpEd_Rx2 : smpEd_Rx1;
 			}
 			else
 			{
-				setSampleRange(mx, mx);
+				markAnchorSmpPos = mxSmpPos;
 			}
+
+			setSampleRange(mxSmpPos);
 		}
 		else if (mouse.rightButtonPressed)
 		{
@@ -3285,7 +3274,7 @@ void handleSampleDataMouseDown(bool mouseButtonHeld)
 				lastMouseX = mx;
 				setRightLoopPinPos(mouseXOffs + mx);
 			}
-			else if (ui.sampleDataOrLoopDrag >= 0 && !keyb.leftShiftPressed)
+			else if (ui.sampleDataOrLoopDrag >= 0)
 			{
 				// mark data
 
@@ -3297,12 +3286,7 @@ void handleSampleDataMouseDown(bool mouseButtonHeld)
 				if (video.fullscreen && video.renderW >= video.displayW-5 && mx == SCREEN_W-1)
 					mx = SCREEN_W;
 
-				if (mx > ui.sampleDataOrLoopDrag)
-					setSampleRange(ui.sampleDataOrLoopDrag, mx);
-				else if (mx == ui.sampleDataOrLoopDrag)
-					setSampleRange(ui.sampleDataOrLoopDrag, ui.sampleDataOrLoopDrag);
-				else if (mx < ui.sampleDataOrLoopDrag)
-					setSampleRange(mx, ui.sampleDataOrLoopDrag);
+				setSampleRange(scr2SmpPos(mx));
 			}
 		}
 	}
