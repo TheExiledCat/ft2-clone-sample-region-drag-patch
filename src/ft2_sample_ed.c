@@ -3232,7 +3232,7 @@ void handleSampleDataMouseDown(bool mouseButtonHeld)
 			const int32_t mxSmpPos = scr2SmpPos(mx);
 
 			// non-FT2 feature: shift+mouseclick = extend sample data mark
-			if (keyb.leftShiftPressed && smpEd_Rx2 > smpEd_Rx1)
+			if (keyb.leftShiftPressed && (smpEd_Rx1 != 0 || smpEd_Rx2 != 0))
 			{
 				const int32_t markSmpPosMid = smpEd_Rx1 + ((smpEd_Rx2 - smpEd_Rx1) / 2);
 				markAnchorSmpPos = (mxSmpPos <= markSmpPosMid) ? smpEd_Rx2 : smpEd_Rx1;
